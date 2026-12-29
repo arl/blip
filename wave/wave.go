@@ -91,25 +91,20 @@ func (w *Writer) SampleCount() int {
 	return w.sampleCount
 }
 
-func (w *Writer) Write(p []int16) (n int, err error) {
-	remain := len(p)
-	w.sampleCount += remain
+func (w *Writer) Write(p []int16) (int, error) {
+	total := len(p)
+	w.sampleCount += total
 
-	for remain != 0 {
-		var buf [4096]byte
-
-		n := len(buf) / sampleSize
-		if n > remain {
-			n = remain
+	var buf [4096]byte
+	for len(p) > 0 {
+		n := min(len(p), len(buf)/sampleSize)
+		for i, s := range p[:n] {
+			binary.LittleEndian.PutUint16(buf[i*2:], uint16(s))
 		}
-		remain -= n
-
-		for i := range p {
-			binary.LittleEndian.PutUint16(buf[i*2:], uint16(p[i]))
-		}
-		w.bb.Write(buf[:len(p)*2])
+		w.bb.Write(buf[:n*2])
+		p = p[n:]
 	}
-	return len(p), nil
+	return total, nil
 }
 
 // Close finalizes the wave file. It must be called when done writing samples.
